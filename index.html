@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem BKU, BPKT &amp; Buku Bank - TK Masyitoh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 10mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-size: 11px;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-container {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+      table {
+        page-break-inside: auto;
+      }
+      tr {
+        page-break-inside: avoid;
+        page-break-after: auto;
+      }
+      thead {
+        display: table-header-group;
+      }
+      .ttd-section {
+        page-break-inside: avoid;
+        margin-top: 24px;
+      }
+    }
+    .print-only {
+      display: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <!-- Header & Toolbar -->
+  <header class="no-print bg-emerald-800 text-white shadow-md sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-lg md:text-xl font-bold tracking-tight">
+            Administrasi Keuangan — TK Masyitoh
+          </h1>
+          <span id="statusSync" class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-950/60 text-emerald-200 border border-emerald-600/50">
+            Menghubungkan...
+          </span>
+        </div>
+        <p class="text-xs text-emerald-100">
+          Buku Kas Umum (BKU), Buku Pembantu Kas Tunai (BPKT) &amp; Buku Bank
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onclick="muatDariGoogleSheet()"
+          class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs md:text-sm px-3 py-2 rounded-lg border border-emerald-400 transition cursor-pointer"
+          title="Ambil data terbaru dari Google Sheet"
+        >
+          ↻ Sinkronkan
+        </button>
+        <button
+          type="button"
+          onclick="window.print()"
+          class="bg-white text-emerald-900 hover:bg-emerald-50 font-semibold text-xs md:text-sm px-3 py-2 rounded-lg shadow-sm transition cursor-pointer"
+        >
+          Cetak / PDF
+        </button>
+        <button
+          type="button"
+          onclick="exportExcel()"
+          class="bg-amber-400 text-slate-950 hover:bg-amber-300 font-semibold text-xs md:text-sm px-3 py-2 rounded-lg shadow-sm transition cursor-pointer"
+        >
+          Export Excel (.xlsx)
+        </button>
+        <button
+          type="button"
+          onclick="exportJSON()"
+          class="bg-emerald-700 hover:bg-emerald-600 text-white text-xs md:text-sm px-3 py-2 rounded-lg border border-emerald-500 transition cursor-pointer"
+        >
+          Backup JSON
+        </button>
+        <label
+          class="bg-emerald-700 hover:bg-emerald-600 text-white text-xs md:text-sm px-3 py-2 rounded-lg border border-emerald-500 transition cursor-pointer"
+        >
+          Restore JSON
+          <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <!-- Identitas Lembaga, Periode & Penandatangan -->
+    <section class="no-print bg-white rounded-xl shadow-sm border border-slate-200 p-4 md:p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h2 class="font-bold text-slate-800 text-base">Identitas Sekolah, Periode &amp; 4 Penandatangan</h2>
+        <button
+          type="button"
+          onclick="muatContohData()"
+          class="text-xs text-emerald-700 hover:text-emerald-900 underline font-medium cursor-pointer"
+        >
+          Muat Data Contoh
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Sekolah</label>
+          <input
+            id="namaSekolah"
+            type="text"
+            value="TK Masyitoh"
+            oninput="simpanPengaturan()"
+            class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Alamat / Keterangan</label>
+          <input
+            id="alamatSekolah"
+            type="text"
+            value="Kecamatan / Kabupaten"
+            oninput="simpanPengaturan()"
+            class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Filter Bulan</label>
+          <select
+            id="filterBulan"
+            onchange="renderSemua()"
+            class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          >
+            <option value="ALL">Semua Bulan</option>
+            <option value="01">Januari</option>
+            <option value="02">Februari</option>
+            <option value="03">Maret</option>
+            <option value="04">April</option>
+            <option value="05">Mei</option>
+            <option value="06">Juni</option>
+            <option value="07">Juli</option>
+            <option value="08">Agustus</option>
+            <option value="09">September</option>
+            <option value="10">Oktober</option>
+            <option value="11">November</option>
+            <option value="12">Desember</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Filter Tahun</label>
+          <input
+            id="filterTahun"
+            type="text"
+            placeholder="Contoh: 2026 (kosongkan = semua)"
+            oninput="renderSemua()"
+            class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+      </div>
+
+      <!-- Saldo Awal -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Saldo Awal Kas Tunai (Rp)</label>
+          <input
+            id="saldoAwalTunai"
+            type="number"
+            min="0"
+            step="1"
+            value="0"
+            oninput="simpanPengaturan(); renderSemua();"
+            class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Saldo Awal Buku Bank (Rp)</label>
+          <input
+            id="saldoAwalBank"
+            type="number"
+            min="0"
+            step="1"
+            value="0"
+            oninput="simpanPengaturan(); renderSemua();"
+            class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tempat &amp; Tanggal Tanda Tangan</label>
+          <input
+            id="tempatTanggalTTD"
+            type="text"
+            value="Linggapura, 31 Desember 2026"
+            oninput="simpanPengaturan(); renderSemua();"
+            class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+      </div>
+
+      <!-- 4 Penandatangan -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">1. Nama Penanggung Jawab</label>
+          <input
+            id="namaPJ"
+            type="text"
+            placeholder="Nama Penanggung Jawab"
+            oninput="simpanPengaturan(); renderSemua();"
+            class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">2. Nama Ketua</label>
+          <input
+            id="namaKetua"
+            type="text"
+            placeholder="Nama Ketua"
+            oninput="simpanPengaturan(); renderSemua();"
+            class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">3. Nama Bendahara</label>
+          <input
+            id="namaBendahara"
+            type="text"
+            placeholder="Nama Bendahara"
+            oninput="simpanPengaturan(); renderSemua();"
+            class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">4. Nama Pengawas</label>
+          <input
+            id="namaPengawas"
+            type="text"
+            placeholder="Nama Pengawas"
+            oninput="simpanPengaturan(); renderSemua();"
+            class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- Form Input Transaksi -->
+    <section class="no-print bg-white rounded-xl shadow-sm border border-slate-200 p-4 md:p-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-4">
+        <h2 class="font-bold text-slate-800 text-base" id="judulFormTransaksi">Tambah Transaksi Baru</h2>
+        <button
+          type="button"
+          id="btnBatalEdit"
+          onclick="batalEdit()"
+          class="hidden text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1 rounded-md cursor-pointer"
+        >
+          Batal Edit
+        </button>
+      </div>
+
+      <form id="formTransaksi" onsubmit="simpanTransaksi(event)" class="grid grid-cols-1 md:grid-cols-6 gap-3">
+        <input type="hidden" id="editId" value="" />
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal *</label>
+          <input
+            id="tglTransaksi"
+            type="date"
+            required
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">No. Bukti</label>
+          <input
+            id="noBukti"
+            type="text"
+            placeholder="Contoh: BKU-001"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Kode Rekening</label>
+          <input
+            id="kodeRek"
+            type="text"
+            placeholder="Contoh: 5.1.02"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Sumber / Kas *</label>
+          <select
+            id="sumberKas"
+            required
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          >
+            <option value="TUNAI">Kas Tunai (BPKT)</option>
+            <option value="BANK">Buku Bank</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Transaksi *</label>
+          <select
+            id="jenisTransaksi"
+            required
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          >
+            <option value="PENERIMAAN">Penerimaan (Debit)</option>
+            <option value="PENGELUARAN">Pengeluaran (Kredit)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nominal (Rp) *</label>
+          <input
+            id="nominal"
+            type="number"
+            min="1"
+            step="1"
+            required
+            placeholder="0"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+
+        <div class="md:col-span-5">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Uraian Transaksi *</label>
+          <input
+            id="uraian"
+            type="text"
+            required
+            placeholder="Contoh: Penerimaan SPP bulan berjalan / Pembelian ATK &amp; perlengkapan belajar"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+
+        <div class="flex items-end">
+          <button
+            type="submit"
+            id="btnSimpanTransaksi"
+            class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm py-2 px-4 rounded-lg shadow-sm transition cursor-pointer"
+          >
+            Simpan Transaksi
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Ringkasan Saldo -->
+    <section class="no-print grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold text-slate-500 uppercase">Saldo Akhir BKU (Gabungan)</div>
+        <div id="ringkasanBKU" class="text-xl font-bold text-slate-900 mt-1">Rp 0</div>
+        <div id="detailBKU" class="text-xs text-slate-500 mt-1">Penerimaan: Rp 0 | Pengeluaran: Rp 0</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold text-emerald-700 uppercase">Saldo Akhir BPKT (Kas Tunai)</div>
+        <div id="ringkasanBPKT" class="text-xl font-bold text-emerald-800 mt-1">Rp 0</div>
+        <div id="detailBPKT" class="text-xs text-slate-500 mt-1">Penerimaan: Rp 0 | Pengeluaran: Rp 0</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold text-blue-700 uppercase">Saldo Akhir Buku Bank</div>
+        <div id="ringkasanBank" class="text-xl font-bold text-blue-800 mt-1">Rp 0</div>
+        <div id="detailBank" class="text-xs text-slate-500 mt-1">Penerimaan: Rp 0 | Pengeluaran: Rp 0</div>
+      </div>
+    </section>
+
+    <!-- Tab Navigasi Buku -->
+    <section class="print-container bg-white rounded-xl shadow-sm border border-slate-200 p-4 md:p-6">
+      <div class="no-print flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 mb-5">
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            id="tab-BKU"
+            onclick="gantiTab('BKU')"
+            class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-700 text-white cursor-pointer"
+          >
+            Buku Kas Umum (BKU)
+          </button>
+          <button
+            type="button"
+            id="tab-BPKT"
+            onclick="gantiTab('BPKT')"
+            class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+          >
+            Buku Pembantu Kas Tunai (BPKT)
+          </button>
+          <button
+            type="button"
+            id="tab-BANK"
+            onclick="gantiTab('BANK')"
+            class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+          >
+            Buku Bank
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onclick="hapusSemuaTransaksi()"
+          class="text-xs text-red-600 hover:text-red-800 font-medium cursor-pointer"
+        >
+          Hapus Semua Transaksi
+        </button>
+      </div>
+
+      <!-- Kop Laporan -->
+      <div class="text-center mb-4">
+        <h3 class="text-lg font-bold uppercase tracking-wide text-slate-900">YAYASAN PERGURUAN DARUL ULUM</h3>
+        <h3 class="text-lg font-bold uppercase tracking-wide text-slate-900">AKTA NOTARIS NOMOR: 27 TANGGAL 27 OKTOBER 2015</h3>
+        <h2 id="kopSekolah" class="text-lg font-bold uppercase tracking-wide text-slate-900">TK MASYITOH LINGGAPURA</h2>
+        <p id="kopAlamat" class="text-xs text-slate-600">Kecamatan / Kabupaten</p>
+        <p>&nbsp;</p>
+        <h3 id="judulBukuAktif" class="text-base font-bold mt-2 underline uppercase text-slate-900">
+          BUKU KAS UMUM (BKU)
+        </h3>
+        <p id="periodeBukuAktif" class="text-xs text-slate-600 mt-0.5">Periode: Semua Waktu</p>
+      </div>
+
+      <!-- Tabel Laporan -->
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse border border-slate-400 text-xs md:text-sm">
+          <thead>
+            <tr class="bg-slate-100 text-slate-900">
+              <th class="border border-slate-400 px-2 py-2 text-center w-10">No</th>
+              <th class="border border-slate-400 px-2 py-2 text-center w-24">Tanggal</th>
+              <th class="border border-slate-400 px-2 py-2 text-left w-24">No. Bukti</th>
+              <th class="border border-slate-400 px-2 py-2 text-left w-24">Kode Rek</th>
+              <th class="border border-slate-400 px-2 py-2 text-left">Uraian Transaksi</th>
+              <th class="border border-slate-400 px-2 py-2 text-center w-20">Kas</th>
+              <th class="border border-slate-400 px-2 py-2 text-right w-32">Penerimaan (Rp)</th>
+              <th class="border border-slate-400 px-2 py-2 text-right w-32">Pengeluaran (Rp)</th>
+              <th class="border border-slate-400 px-2 py-2 text-right w-36">Saldo (Rp)</th>
+              <th class="no-print border border-slate-400 px-2 py-2 text-center w-24">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyLaporan"></tbody>
+          <tfoot id="tfootLaporan" class="bg-slate-50 font-bold text-slate-900"></tfoot>
+        </table>
+      </div>
+
+      <!-- Blok 4 Penandatangan -->
+      <div class="ttd-section mt-8">
+        <div id="barisTanggalTTD" class="text-right text-xs md:text-sm text-slate-800 mb-4 pr-4">
+          Linggapura, 31 Desember 2026
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-6 text-center text-xs md:text-sm">
+          <div class="flex flex-col justify-between min-h-[110px]">
+            <div class="font-semibold text-slate-800">Penanggung Jawab</div>
+            <div>
+              <div id="ttdNamaPJ" class="font-bold underline text-slate-900">( .............................. )</div>
+            </div>
+          </div>
+          <div class="flex flex-col justify-between min-h-[110px]">
+            <div class="font-semibold text-slate-800">Ketua</div>
+            <div>
+              <div id="ttdNamaKetua" class="font-bold underline text-slate-900">( .............................. )</div>
+            </div>
+          </div>
+          <div class="flex flex-col justify-between min-h-[110px]">
+            <div class="font-semibold text-slate-800">Bendahara</div>
+            <div>
+              <div id="ttdNamaBendahara" class="font-bold underline text-slate-900">( .............................. )</div>
+            </div>
+          </div>
+          <div class="flex flex-col justify-between min-h-[110px]">
+            <div class="font-semibold text-slate-800">Pengawas</div>
+            <div>
+              <div id="ttdNamaPengawas" class="font-bold underline text-slate-900">( .............................. )</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // TEMPEL URL WEB APP GOOGLE APPS SCRIPT ANDA DI BAWAH INI:
+    // =========================================================================
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzWl1708CI-7him1GSOQRr9ce9wIP-AtXaYkvVYDIYw-F_747kLlT-HMdusr-DR6NSIgg/exec";
+
+    const STORAGE_KEY = "tk_masyitoh_keuangan_v1";
+    let syncTimeout = null;
+
+    let state = {
+      pengaturan: {
+        namaSekolah: "TK MASYITOH LINGGAPURA",
+        alamatSekolah: "Alamat: Linggapura No. 28 RT. 04 RW. 04 Kec. Tonjong Kab. Brebes 52271",
+        saldoAwalTunai: 0,
+        saldoAwalBank: 0,
+        tempatTanggalTTD: "Linggapura, 31 Desember 2026",
+        namaPJ: "",
+        namaKetua: "",
+        namaBendahara: "",
+        namaPengawas: ""
+      },
+      transaksi: []
+    };
+
+    let tabAktif = "BKU";
+
+    function setStatusSync(teks, tipe = "normal") {
+      const el = document.getElementById("statusSync");
+      if (!el) return;
+      el.textContent = teks;
+      if (tipe === "loading") {
+        el.className = "text-[11px] px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-400/50";
+      } else if (tipe === "error") {
+        el.className = "text-[11px] px-2.5 py-0.5 rounded-full bg-red-500/30 text-red-200 border border-red-400/50";
+      } else {
+        el.className = "text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-950/60 text-emerald-200 border border-emerald-600/50";
+      }
+    }
+
+    function formatRupiah(angka) {
+      const num = Number(angka) || 0;
+      return "Rp " + num.toLocaleString("id-ID");
+    }
+
+    // Simpan ke LocalStorage + Jadwalkan Sinkronisasi ke Google Sheet
+    function simpanStorage() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      jadwalkanSimpanKeSheet();
+    }
+
+    function jadwalkanSimpanKeSheet() {
+      if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("PASTE_URL")) {
+        setStatusSync("Mode Lokal (URL Sheet belum diisi)", "error");
+        return;
+      }
+      setStatusSync("Menyimpan ke Sheet...", "loading");
+      clearTimeout(syncTimeout);
+      // Debounce 1.2 detik agar tidak mengirim request berlebihan saat mengetik
+      syncTimeout = setTimeout(() => {
+        kirimKeGoogleSheet();
+      }, 1200);
+    }
+
+    async function kirimKeGoogleSheet() {
+      try {
+        const res = await fetch(GOOGLE_SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(state)
+        });
+        const result = await res.json();
+        if (result.status === "success") {
+          setStatusSync("✓ Tersimpan di Google Sheet", "normal");
+        } else {
+          setStatusSync("Gagal menyimpan ke Sheet", "error");
+        }
+      } catch (err) {
+        console.error("Error sync ke Google Sheet:", err);
+        setStatusSync("Offline (Tersimpan Lokal)", "error");
+      }
+    }
+
+    async function muatDariGoogleSheet() {
+      if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("PASTE_URL")) {
+        setStatusSync("Mode Lokal (URL Sheet belum diisi)", "error");
+        return;
+      }
+      setStatusSync("Memuat dari Sheet...", "loading");
+      try {
+        const res = await fetch(GOOGLE_SCRIPT_URL);
+        const data = await res.json();
+        if (data.status === "success") {
+          if (data.pengaturan && Object.keys(data.pengaturan).length > 0) {
+            state.pengaturan = {
+              ...state.pengaturan,
+              ...data.pengaturan,
+              saldoAwalTunai: Number(data.pengaturan.saldoAwalTunai) || 0,
+              saldoAwalBank: Number(data.pengaturan.saldoAwalBank) || 0
+            };
+          }
+          if (Array.isArray(data.transaksi)) {
+            state.transaksi = data.transaksi;
+          }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          isiFormPengaturan();
+          renderSemua();
+          setStatusSync("✓ Tersinkron dengan Google Sheet", "normal");
+        }
+      } catch (err) {
+        console.error("Gagal memuat dari Google Sheet:", err);
+        setStatusSync("Gagal terhubung (Data Lokal)", "error");
+      }
+    }
+
+    function muatStorageLokal() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        state.pengaturan = { ...state.pengaturan, ...(parsed.pengaturan || {}) };
+        state.transaksi = Array.isArray(parsed.transaksi) ? parsed.transaksi : [];
+      } catch (e) {
+        console.error("Gagal membaca data lokal:", e);
+      }
+    }
+
+    function isiFormPengaturan() {
+      const p = state.pengaturan;
+      document.getElementById("namaSekolah").value = p.namaSekolah;
+      document.getElementById("alamatSekolah").value = p.alamatSekolah;
+      document.getElementById("saldoAwalTunai").value = p.saldoAwalTunai;
+      document.getElementById("saldoAwalBank").value = p.saldoAwalBank;
+      document.getElementById("tempatTanggalTTD").value = p.tempatTanggalTTD;
+      document.getElementById("namaPJ").value = p.namaPJ;
+      document.getElementById("namaKetua").value = p.namaKetua;
+      document.getElementById("namaBendahara").value = p.namaBendahara;
+      document.getElementById("namaPengawas").value = p.namaPengawas;
+    }
+
+    function simpanPengaturan() {
+      state.pengaturan = {
+        namaSekolah: document.getElementById("namaSekolah").value.trim() || "TK Masyitoh",
+        alamatSekolah: document.getElementById("alamatSekolah").value.trim(),
+        saldoAwalTunai: Number(document.getElementById("saldoAwalTunai").value) || 0,
+        saldoAwalBank: Number(document.getElementById("saldoAwalBank").value) || 0,
+        tempatTanggalTTD: document.getElementById("tempatTanggalTTD").value.trim(),
+        namaPJ: document.getElementById("namaPJ").value.trim(),
+        namaKetua: document.getElementById("namaKetua").value.trim(),
+        namaBendahara: document.getElementById("namaBendahara").value.trim(),
+        namaPengawas: document.getElementById("namaPengawas").value.trim()
+      };
+      simpanStorage();
+    }
+
+    function gantiTab(tab) {
+      tabAktif = tab;
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.className =
+          "tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer";
+      });
+      const aktifBtn = document.getElementById("tab-" + tab);
+      if (aktifBtn) {
+        aktifBtn.className =
+          "tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-700 text-white cursor-pointer";
+      }
+      renderSemua();
+    }
+
+    function getTransaksiTersaring() {
+      const bulan = document.getElementById("filterBulan").value;
+      const tahun = document.getElementById("filterTahun").value.trim();
+
+      return [...state.transaksi]
+        .filter((item) => {
+          if (!item.tanggal) return false;
+          const [y, m] = item.tanggal.split("-");
+          if (bulan !== "ALL" && m !== bulan) return false;
+          if (tahun && y !== tahun) return false;
+          return true;
+        })
+        .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+    }
+
+    function hitungBuku(mode, daftarTransaksi) {
+      const p = state.pengaturan;
+      let saldoAwal = 0;
+      let filtered = [];
+
+      if (mode === "BKU") {
+        saldoAwal = (Number(p.saldoAwalTunai) || 0) + (Number(p.saldoAwalBank) || 0);
+        filtered = daftarTransaksi;
+      } else if (mode === "BPKT") {
+        saldoAwal = Number(p.saldoAwalTunai) || 0;
+        filtered = daftarTransaksi.filter((t) => t.sumberKas === "TUNAI");
+      } else if (mode === "BANK") {
+        saldoAwal = Number(p.saldoAwalBank) || 0;
+        filtered = daftarTransaksi.filter((t) => t.sumberKas === "BANK");
+      }
+
+      let saldoBerjalan = saldoAwal;
+      let totalPenerimaan = 0;
+      let totalPengeluaran = 0;
+
+      const baris = filtered.map((t, index) => {
+        const nominal = Number(t.nominal) || 0;
+        const penerimaan = t.jenisTransaksi === "PENERIMAAN" ? nominal : 0;
+        const pengeluaran = t.jenisTransaksi === "PENGELUARAN" ? nominal : 0;
+
+        totalPenerimaan += penerimaan;
+        totalPengeluaran += pengeluaran;
+        saldoBerjalan = saldoBerjalan + penerimaan - pengeluaran;
+
+        return {
+          ...t,
+          no: index + 1,
+          penerimaan,
+          pengeluaran,
+          saldo: saldoBerjalan
+        };
+      });
+
+      return {
+        saldoAwal,
+        baris,
+        totalPenerimaan,
+        totalPengeluaran,
+        saldoAkhir: saldoBerjalan
+      };
+    }
+
+    function renderRingkasan(tersaring) {
+      const bku = hitungBuku("BKU", tersaring);
+      const bpkt = hitungBuku("BPKT", tersaring);
+      const bank = hitungBuku("BANK", tersaring);
+
+      document.getElementById("ringkasanBKU").textContent = formatRupiah(bku.saldoAkhir);
+      document.getElementById("detailBKU").textContent =
+        `Penerimaan: ${formatRupiah(bku.totalPenerimaan)} | Pengeluaran: ${formatRupiah(bku.totalPengeluaran)}`;
+
+      document.getElementById("ringkasanBPKT").textContent = formatRupiah(bpkt.saldoAkhir);
+      document.getElementById("detailBPKT").textContent =
+        `Penerimaan: ${formatRupiah(bpkt.totalPenerimaan)} | Pengeluaran: ${formatRupiah(bpkt.totalPengeluaran)}`;
+
+      document.getElementById("ringkasanBank").textContent = formatRupiah(bank.saldoAkhir);
+      document.getElementById("detailBank").textContent =
+        `Penerimaan: ${formatRupiah(bank.totalPenerimaan)} | Pengeluaran: ${formatRupiah(bank.totalPengeluaran)}`;
+    }
+
+    function getJudulBuku(mode) {
+      if (mode === "BPKT") return "BUKU PEMBANTU KAS TUNAI (BPKT)";
+      if (mode === "BANK") return "BUKU BANK";
+      return "BUKU KAS UMUM (BKU)";
+    }
+
+    function renderLaporan(tersaring) {
+      const p = state.pengaturan;
+      const bulan = document.getElementById("filterBulan").value;
+      const tahun = document.getElementById("filterTahun").value.trim();
+
+      document.getElementById("kopSekolah").textContent = p.namaSekolah || "TK Masyitoh";
+      document.getElementById("kopAlamat").textContent = p.alamatSekolah || "";
+      document.getElementById("judulBukuAktif").textContent = getJudulBuku(tabAktif);
+
+      const namaBulanMap = {
+        "01": "Januari",
+        "02": "Februari",
+        "03": "Maret",
+        "04": "April",
+        "05": "Mei",
+        "06": "Juni",
+        "07": "Juli",
+        "08": "Agustus",
+        "09": "September",
+        "10": "Oktober",
+        "11": "November",
+        "12": "Desember"
+      };
+      const labelBulan = bulan === "ALL" ? "Semua Bulan" : namaBulanMap[bulan];
+      const labelTahun = tahun ? tahun : "Semua Tahun";
+      document.getElementById("periodeBukuAktif").textContent = `Periode: ${labelBulan} — ${labelTahun}`;
+
+      const hasil = hitungBuku(tabAktif, tersaring);
+      const tbody = document.getElementById("tbodyLaporan");
+      const tfoot = document.getElementById("tfootLaporan");
+
+      let htmlRows = `
+        <tr class="bg-emerald-50/60 font-semibold">
+          <td class="border border-slate-400 px-2 py-2 text-center">-</td>
+          <td class="border border-slate-400 px-2 py-2 text-center">-</td>
+          <td class="border border-slate-400 px-2 py-2">-</td>
+          <td class="border border-slate-400 px-2 py-2">-</td>
+          <td class="border border-slate-400 px-2 py-2">Saldo Awal</td>
+          <td class="border border-slate-400 px-2 py-2 text-center">-</td>
+          <td class="border border-slate-400 px-2 py-2 text-right">-</td>
+          <td class="border border-slate-400 px-2 py-2 text-right">-</td>
+          <td class="border border-slate-400 px-2 py-2 text-right">${formatRupiah(hasil.saldoAwal)}</td>
+          <td class="no-print border border-slate-400 px-2 py-2 text-center">-</td>
+        </tr>
+      `;
+
+      if (hasil.baris.length === 0) {
+        htmlRows += `
+          <tr>
+            <td colspan="10" class="border border-slate-400 px-3 py-6 text-center text-slate-500">
+              Belum ada transaksi pada periode atau buku yang dipilih.
+            </td>
+          </tr>
+        `;
+      } else {
+        hasil.baris.forEach((row) => {
+          htmlRows += `
+            <tr class="hover:bg-slate-50">
+              <td class="border border-slate-400 px-2 py-1.5 text-center">${row.no}</td>
+              <td class="border border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">${row.tanggal}</td>
+              <td class="border border-slate-400 px-2 py-1.5 whitespace-nowrap">${escapeHtml(row.noBukti || "-")}</td>
+              <td class="border border-slate-400 px-2 py-1.5 whitespace-nowrap">${escapeHtml(row.kodeRek || "-")}</td>
+              <td class="border border-slate-400 px-2 py-1.5">${escapeHtml(row.uraian)}</td>
+              <td class="border border-slate-400 px-2 py-1.5 text-center text-xs font-semibold">${
+                row.sumberKas === "TUNAI" ? "Tunai" : "Bank"
+              }</td>
+              <td class="border border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">${
+                row.penerimaan > 0 ? formatRupiah(row.penerimaan) : "-"
+              }</td>
+              <td class="border border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">${
+                row.pengeluaran > 0 ? formatRupiah(row.pengeluaran) : "-"
+              }</td>
+              <td class="border border-slate-400 px-2 py-1.5 text-right font-semibold whitespace-nowrap">${formatRupiah(
+                row.saldo
+              )}</td>
+              <td class="no-print border border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">
+                <button
+                  type="button"
+                  onclick="editTransaksi('${row.id}')"
+                  class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 px-2 py-0.5 rounded mr-1 cursor-pointer"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onclick="hapusTransaksi('${row.id}')"
+                  class="text-xs bg-red-100 hover:bg-red-200 text-red-800 px-2 py-0.5 rounded cursor-pointer"
+                >
+                  Hapus
+                </button>
+              </td>
+            </tr>
+          `;
+        });
+      }
+
+      tbody.innerHTML = htmlRows;
+
+      tfoot.innerHTML = `
+        <tr>
+          <td colspan="6" class="border border-slate-400 px-2 py-2 text-right">JUMLAH &amp; SALDO AKHIR</td>
+          <td class="border border-slate-400 px-2 py-2 text-right whitespace-nowrap">${formatRupiah(
+            hasil.totalPenerimaan
+          )}</td>
+          <td class="border border-slate-400 px-2 py-2 text-right whitespace-nowrap">${formatRupiah(
+            hasil.totalPengeluaran
+          )}</td>
+          <td class="border border-slate-400 px-2 py-2 text-right whitespace-nowrap">${formatRupiah(
+            hasil.saldoAkhir
+          )}</td>
+          <td class="no-print border border-slate-400 px-2 py-2 text-center">-</td>
+        </tr>
+      `;
+
+      // Render 4 Penandatangan
+      document.getElementById("barisTanggalTTD").textContent = p.tempatTanggalTTD || "";
+      document.getElementById("ttdNamaPJ").textContent = p.namaPJ
+        ? p.namaPJ
+        : "( .............................. )";
+      document.getElementById("ttdNamaKetua").textContent = p.namaKetua
+        ? p.namaKetua
+        : "( .............................. )";
+      document.getElementById("ttdNamaBendahara").textContent = p.namaBendahara
+        ? p.namaBendahara
+        : "( .............................. )";
+      document.getElementById("ttdNamaPengawas").textContent = p.namaPengawas
+        ? p.namaPengawas
+        : "( .............................. )";
+    }
+
+    function renderSemua() {
+      const tersaring = getTransaksiTersaring();
+      renderRingkasan(tersaring);
+      renderLaporan(tersaring);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function simpanTransaksi(event) {
+      event.preventDefault();
+      const idEdit = document.getElementById("editId").value;
+      const data = {
+        id: idEdit || "trx_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        tanggal: document.getElementById("tglTransaksi").value,
+        noBukti: document.getElementById("noBukti").value.trim(),
+        kodeRek: document.getElementById("kodeRek").value.trim(),
+        sumberKas: document.getElementById("sumberKas").value,
+        jenisTransaksi: document.getElementById("jenisTransaksi").value,
+        nominal: Number(document.getElementById("nominal").value) || 0,
+        uraian: document.getElementById("uraian").value.trim()
+      };
+
+      if (!data.tanggal || !data.uraian || data.nominal <= 0) return;
+
+      if (idEdit) {
+        const idx = state.transaksi.findIndex((t) => t.id === idEdit);
+        if (idx !== -1) state.transaksi[idx] = data;
+      } else {
+        state.transaksi.push(data);
+      }
+
+      simpanStorage();
+      batalEdit();
+      renderSemua();
+    }
+
+    function editTransaksi(id) {
+      const item = state.transaksi.find((t) => t.id === id);
+      if (!item) return;
+
+      document.getElementById("editId").value = item.id;
+      document.getElementById("tglTransaksi").value = item.tanggal;
+      document.getElementById("noBukti").value = item.noBukti || "";
+      document.getElementById("kodeRek").value = item.kodeRek || "";
+      document.getElementById("sumberKas").value = item.sumberKas;
+      document.getElementById("jenisTransaksi").value = item.jenisTransaksi;
+      document.getElementById("nominal").value = item.nominal;
+      document.getElementById("uraian").value = item.uraian;
+
+      document.getElementById("judulFormTransaksi").textContent = "Edit Transaksi";
+      document.getElementById("btnSimpanTransaksi").textContent = "Perbarui Transaksi";
+      document.getElementById("btnBatalEdit").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function batalEdit() {
+      document.getElementById("editId").value = "";
+      document.getElementById("formTransaksi").reset();
+      document.getElementById("tglTransaksi").value = new Date().toISOString().slice(0, 10);
+      document.getElementById("judulFormTransaksi").textContent = "Tambah Transaksi Baru";
+      document.getElementById("btnSimpanTransaksi").textContent = "Simpan Transaksi";
+      document.getElementById("btnBatalEdit").classList.add("hidden");
+    }
+
+    function hapusTransaksi(id) {
+      if (!confirm("Hapus transaksi ini?")) return;
+      state.transaksi = state.transaksi.filter((t) => t.id !== id);
+      simpanStorage();
+      renderSemua();
+    }
+
+    function hapusSemuaTransaksi() {
+      if (!confirm("Hapus seluruh data transaksi? Tindakan ini tidak bisa dibatalkan.")) return;
+      state.transaksi = [];
+      simpanStorage();
+      renderSemua();
+    }
+
+    function muatContohData() {
+      if (state.transaksi.length > 0 && !confirm("Timpa data transaksi saat ini dengan data contoh?")) {
+        return;
+      }
+      state.pengaturan.saldoAwalTunai = 1500000;
+      state.pengaturan.saldoAwalBank = 8500000;
+      state.transaksi = [
+        {
+          id: "c1",
+          tanggal: "2026-07-02",
+          noBukti: "BKU-001",
+          kodeRek: "4.1.01",
+          sumberKas: "TUNAI",
+          jenisTransaksi: "PENERIMAAN",
+          nominal: 2400000,
+          uraian: "Penerimaan SPP siswa bulan Juli"
+        },
+        {
+          id: "c2",
+          tanggal: "2026-07-05",
+          noBukti: "BKU-002",
+          kodeRek: "5.1.01",
+          sumberKas: "TUNAI",
+          jenisTransaksi: "PENGELUARAN",
+          nominal: 650000,
+          uraian: "Pembelian kertas HVS, spidol, dan alat peraga edukatif"
+        },
+        {
+          id: "c3",
+          tanggal: "2026-07-10",
+          noBukti: "BNK-001",
+          kodeRek: "4.1.02",
+          sumberKas: "BANK",
+          jenisTransaksi: "PENERIMAAN",
+          nominal: 5000000,
+          uraian: "Dana transfer operasional/bantuan masuk rekening sekolah"
+        },
+        {
+          id: "c4",
+          tanggal: "2026-07-18",
+          noBukti: "BNK-002",
+          kodeRek: "5.1.03",
+          sumberKas: "BANK",
+          jenisTransaksi: "PENGELUARAN",
+          nominal: 1200000,
+          uraian: "Pembayaran honor kegiatan dan utilitas sekolah"
+        }
+      ];
+      isiFormPengaturan();
+      simpanStorage();
+      renderSemua();
+    }
+
+    function buatSheetBuku(mode, tersaring) {
+      const p = state.pengaturan;
+      const hasil = hitungBuku(mode, tersaring);
+      const rows = [];
+
+      rows.push([p.namaSekolah || "TK Masyitoh"]);
+      rows.push([getJudulBuku(mode)]);
+      rows.push([document.getElementById("periodeBukuAktif").textContent]);
+      rows.push([]);
+      rows.push([
+        "No",
+        "Tanggal",
+        "No. Bukti",
+        "Kode Rekening",
+        "Uraian Transaksi",
+        "Kas",
+        "Penerimaan",
+        "Pengeluaran",
+        "Saldo"
+      ]);
+      rows.push(["-", "-", "-", "-", "Saldo Awal", "-", 0, 0, hasil.saldoAwal]);
+
+      hasil.baris.forEach((r) => {
+        rows.push([
+          r.no,
+          r.tanggal,
+          r.noBukti || "-",
+          r.kodeRek || "-",
+          r.uraian,
+          r.sumberKas === "TUNAI" ? "Tunai" : "Bank",
+          r.penerimaan,
+          r.pengeluaran,
+          r.saldo
+        ]);
+      });
+
+      rows.push([
+        "",
+        "",
+        "",
+        "",
+        "JUMLAH & SALDO AKHIR",
+        "",
+        hasil.totalPenerimaan,
+        hasil.totalPengeluaran,
+        hasil.saldoAkhir
+      ]);
+
+      rows.push([]);
+      rows.push(["", "", "", "", "", "", "", "", p.tempatTanggalTTD || ""]);
+      rows.push(["Penanggung Jawab", "", "Ketua", "", "Bendahara", "", "Pengawas", "", ""]);
+      rows.push([]);
+      rows.push([]);
+      rows.push([
+        p.namaPJ || "( .................... )",
+        "",
+        p.namaKetua || "( .................... )",
+        "",
+        p.namaBendahara || "( .................... )",
+        "",
+        p.namaPengawas || "( .................... )",
+        "",
+        ""
+      ]);
+
+      return XLSX.utils.aoa_to_sheet(rows);
+    }
+
+    function exportExcel() {
+      if (typeof XLSX === "undefined") {
+        alert("Pustaka Excel (SheetJS) belum termuat. Pastikan koneksi internet aktif saat mengunduh .xlsx.");
+        return;
+      }
+      const tersaring = getTransaksiTersaring();
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, buatSheetBuku("BKU", tersaring), "BKU");
+      XLSX.utils.book_append_sheet(wb, buatSheetBuku("BPKT", tersaring), "BPKT");
+      XLSX.utils.book_append_sheet(wb, buatSheetBuku("BANK", tersaring), "Buku Bank");
+
+      const namaFile = `Keuangan_TK_Masyitoh_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      XLSX.writeFile(wb, namaFile);
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Backup_TK_Masyitoh_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || !Array.isArray(parsed.transaksi)) {
+            alert("Format file backup JSON tidak valid.");
+            return;
+          }
+          state.pengaturan = { ...state.pengaturan, ...(parsed.pengaturan || {}) };
+          state.transaksi = parsed.transaksi;
+          isiFormPengaturan();
+          simpanStorage();
+          renderSemua();
+          alert("Data berhasil dipulihkan dan sedang disinkronkan ke Google Sheet.");
+        } catch (err) {
+          alert("Gagal membaca file JSON.");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    // Inisialisasi: Muat data lokal dulu agar tampil instan, lalu sinkronkan dari Google Sheet
+    muatStorageLokal();
+    isiFormPengaturan();
+    document.getElementById("tglTransaksi").value = new Date().toISOString().slice(0, 10);
+    renderSemua();
+    muatDariGoogleSheet();
+  </script>
+</body>
+</html>
